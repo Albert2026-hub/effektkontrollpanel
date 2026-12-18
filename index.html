@@ -237,3 +237,89 @@ function loadTariffs() {
             }
 
   
+const powerComponent = tariff.powerPrice;
+
+if (!powerComponent) {
+    throw new Error("powerPrice saknas i tariffen.");
+}
+
+const peak = (powerComponent.components || [])
+    .find(c => c.type === "peak");
+
+if (!peak || !peak.price) {
+    throw new Error("Effektprisets peak-komponent saknas.");
+}
+
+const exVat = Number(peak.price.priceExVat);
+const incVat = Number(peak.price.priceIncVat);
+
+if (!Number.isFinite(exVat) ||
+    !Number.isFinite(incVat)) {
+    throw new Error("Ogiltiga effektprisvärden.");
+}
+
+activePrice = { exVat, incVat };
+
+setText("priceExVat", money.format(exVat) + " kr/kW");
+setText("priceIncVat", money.format(incVat) + " kr/kW");
+
+setText("tariffName", tariff.name);
+setText("company", tariff.companyName || "–");
+setText("product", tariff.product || "–");
+
+setText(
+    "validFrom",
+    tariff.validPeriod?.fromIncluding || "–"
+);
+
+setText(
+    "calculation",
+    powerComponent.description || "Se tariffvillkor."
+);
+
+setText(
+    "pricePeriod",
+    peak.peakIdentificationSettings?.peakDuration ||
+    "Ej angiven"
+);
+
+setText("status", "Tariffen har lästs in.");
+calculateCost();        } catch (error) {
+            activePrice = null;
+            setText("status", "Fel vid import: " + error.message);
+        }
+    };
+
+    reader.onerror = function() {
+        setText("status", "Kunde inte läsa JSON-filen.");
+    };
+
+    reader.readAsText(file);
+}
+
+function calculateCost() {
+
+    if (!activePrice) {
+        setText("status", "Importera tariffen först.");
+        return;
+    }
+
+    const input = document.getElementById("power").value;
+    const power = Number(input);
+
+    if (input.trim() === "" ||
+        !Number.isFinite(power) || power < 0) {
+        setText("status", "Ange en giltig effekt i kW.");
+        return;
+    }
+
+    setText(
+        "costExVat",
+        money.format(power * activePrice.exVat) + " kr"
+    );
+
+    setText(
+        "costIncVat",
+        money.format(power * activePrice.incVat) + " kr"
+    );
+}
