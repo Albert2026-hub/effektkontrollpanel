@@ -7,24 +7,32 @@
 <title>Effektkontrollpanel</title>
 
 <style>
+* {
+    box-sizing: border-box;
+}
+
 body {
+    margin: 0;
     font-family: Arial, sans-serif;
     background: #f1f5f9;
-    margin: 0;
     color: #17324d;
 }
 
 header {
     background: #123c5a;
     color: white;
-    padding: 30px;
+    padding: 30px 20px;
     text-align: center;
+}
+
+header h1 {
+    margin: 0 0 10px;
 }
 
 main {
     max-width: 1100px;
-    margin: auto;
-    padding: 20px;
+    margin: 25px auto;
+    padding: 0 18px;
 }
 
 .card {
@@ -32,18 +40,40 @@ main {
     padding: 25px;
     margin-bottom: 20px;
     border-radius: 12px;
-    box-shadow: 0 2px 8px #ddd;
+    box-shadow: 0 2px 8px #00000012;
 }
 
 h2 {
     color: #123c5a;
+    margin-top: 0;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fit,
+        minmax(220px, 1fr)
+    );
+    gap: 15px;
+}
+
+.metric {
+    background: #e8f1f8;
+    border-radius: 10px;
+    padding: 20px;
+}
+
+.metric strong {
+    display: block;
+    font-size: 26px;
+    margin-top: 12px;
 }
 
 button {
     background: #0078d4;
     color: white;
     border: none;
-    padding: 12px;
+    padding: 12px 18px;
     border-radius: 6px;
     cursor: pointer;
 }
@@ -52,19 +82,13 @@ button:hover {
     background: #005a9e;
 }
 
-table {
-    width: 100%;
-    border-collapse: collapse;
+input {
+    max-width: 100%;
+    padding: 8px;
 }
 
-th, td {
-    padding: 12px;
-    border-bottom: 1px solid #ddd;
-    text-align: left;
-}
-
-th {
-    background: #e8f1f8;
+input[type="number"] {
+    width: 160px;
 }
 
 .status {
@@ -74,203 +98,212 @@ th {
     margin-bottom: 20px;
 }
 
-canvas {
+.note {
+    color: #526779;
+    line-height: 1.6;
+}
+
+table {
     width: 100%;
-    max-height: 350px;
+    border-collapse: collapse;
+}
+
+th, td {
+    text-align: left;
+    padding: 12px;
+    border-bottom: 1px solid #ddd;
+}
+
+th {
+    background: #e8f1f8;
+}
+
+@media (max-width: 600px) {
+    .card {
+        padding: 16px;
+    }
 }
 </style>
-
 </head>
 
 <body>
 
 <header>
     <h1>Effektkontrollpanel</h1>
-    <p>Göteborg Energi | Kommande effektpriser</p>
+    <p>Göteborg Energi | Normaltariff över 63 A</p>
 </header>
 
 <main>
 
 <div class="status" id="status">
-    Inga prisuppgifter inlästa ännu.
+    Väntar på tariffuppgifter från JSON-fil.
 </div>
 
-<div class="card">
-    <h2>Importera effektpriser</h2>
+<section class="card">
+    <h2>Importera Göteborg Energis tariffer</h2>
 
-    <p>Välj en JSON-fil med prisuppgifter.</p>
-
-    <input type="file" id="fileInput" accept=".json">
-
-    <button onclick="loadData()">
-        Läs in priser
-    </button>
-</div>
-
-<div class="card">
-    <h2>Prisöversikt</h2>
-
-    <p id="summary">
-        Väntar på prisdata.
+    <p>
+        Välj JSON-filen som innehåller
+        Göteborg Energis elnätstariffer.
     </p>
-</div>
 
-<div class="card">
-    <h2>Prisutveckling</h2>
+    <input
+        type="file"
+        id="fileInput"
+        accept=".json,application/json"
+    >
 
-    <canvas id="priceChart" width="900" height="350"></canvas>
-</div>
+    <button onclick="loadTariffs()">
+        Läs in tariff
+    </button>
+</section>
 
-<div class="card">
-    <h2>Kommande effektpriser</h2>
+<section class="card">
+    <h2>Normaltariff över 63 A</h2>
+
+    <div class="grid">
+
+        <div class="metric">
+            Effektpris exkl. moms
+            <strong id="priceExVat">–</strong>
+        </div>
+
+        <div class="metric">
+            Effektpris inkl. moms
+            <strong id="priceIncVat">–</strong>
+        </div>
+
+        <div class="metric">
+            Giltig från
+            <strong id="validFrom">–</strong>
+        </div>
+
+    </div>
+</section>
+
+<section class="card">
+
+    <h2>Tariffinformation</h2>
 
     <table>
-        <thead>
+        <tbody>
             <tr>
-                <th>Datum och tid</th>
-                <th>Pris (enhet enligt källfil)</th>
+                <th>Tariff</th>
+                <td id="tariffName">–</td>
             </tr>
-        </thead>
 
-        <tbody id="priceTable">
             <tr>
-                <td colspan="2">Inga priser inlästa</td>
+                <th>Nätbolag</th>
+                <td id="company">–</td>
+            </tr>
+
+            <tr>
+                <th>Produkt</th>
+                <td id="product">–</td>
+            </tr>
+
+            <tr>
+                <th>Beräkningsgrund</th>
+                <td id="calculation">–</td>
+            </tr>
+
+            <tr>
+                <th>Prisperiod</th>
+                <td id="pricePeriod">–</td>
             </tr>
         </tbody>
     </table>
-</div>
+
+</section>
+
+<section class="card">
+
+    <h2>Räkneexempel för effektkostnad</h2>
+
+    <p>
+        Ange en effekt i kW för att se
+        priset multiplicerat med effekten.
+    </p>
+
+    <label for="power">
+        Effekt (kW):
+    </label>
+
+    <input
+        type="number"
+        id="power"
+        value="100"
+        min="0"
+        step="1"
+    >
+
+    <button onclick="calculateCost()">
+        Beräkna
+    </button>
+
+    <div class="grid" style="margin-top:20px">
+
+        <div class="metric">
+            Beräknat belopp exkl. moms
+            <strong id="costExVat">–</strong>
+        </div>
+
+        <div class="metric">
+            Beräknat belopp inkl. moms
+            <strong id="costIncVat">–</strong>
+        </div>
+
+    </div>
+
+    <p class="note">
+        Detta är endast ett räkneexempel:
+        angiven effekt multiplicerad med
+        tariffens effektpris.
+
+        Den verkliga månadsavgiften beror
+        på tariffens regler för effekttoppar
+        och beräkningsperioder.
+    </p>
+
+</section>
+
+<section class="card">
+
+    <h2>Nästa utvecklingssteg</h2>
+
+    <p>
+        När tariffimporten fungerar
+        kan kontrollpanelen byggas ut med:
+    </p>
+
+    <ul>
+        <li>Effektuttag per laddanläggning</li>
+        <li>Timmedeleffekt och effekttoppar</li>
+        <li>Beräknad månadskostnad</li>
+        <li>Automatisk uppdatering av tariffer</li>
+        <li>Integration med RE&amp;GO</li>
+    </ul>
+
+</section>
 
 </main>
 
 <script>
 
-function loadData() {
+let activePrice = null;
 
-    const input = document.getElementById("fileInput");
-    const file = input.files[0];
+const money = new Intl.NumberFormat("sv-SE", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4
+});
+
+function setText(id, value) {
+    document.getElementById(id).textContent = value;
+}
+
+function loadTariffs() {
+
+    const file = document.getElementById("fileInput").files[0];
 
     if (!file) {
-        alert("Välj först en JSON-fil.");
-        return;
-    }
-
-    const reader = new FileReader();
-
-    reader.onload = function(event) {
-
-        try {
-
-            const json = JSON.parse(event.target.result);
-
-            const data = Array.isArray(json)
-                ? json
-                : (json.prices || json.data || []);
-
-            if (!Array.isArray(data)) {
-                throw new Error("Felaktigt JSON-format.");
-            }
-
-            const prices = data.map(item => ({
-                date: item.datum ?? item.date ??
-                      item.datetime ?? item.timestamp,
-                price: Number(
-                    item.pris ?? item.price ??
-                    item.effektpris
-                )
-            })).filter(item =>
-                item.date != null &&
-                Number.isFinite(item.price)
-            );
-
-            if (prices.length === 0) {
-                throw new Error("Inga giltiga prisrader hittades.");
-            }
-
-            updateTable(prices);
-            drawChart(prices);
-
-            const values = prices.map(x => x.price);
-
-            document.getElementById("summary").textContent =
-                "Antal prisrader: " + prices.length +
-                " | Lägsta pris: " + Math.min(...values) +
-                " | Högsta pris: " + Math.max(...values);
-
-            document.getElementById("status").textContent =
-                "Prisuppgifter inlästa från lokal fil.";
-
-        } catch (error) {
-
-            document.getElementById("status").textContent =
-                "Kunde inte läsa prisfilen: " + error.message;
-
-        }
-    };
-
-    reader.readAsText(file);
-}
-
-function updateTable(data) {
-
-    const table = document.getElementById("priceTable");
-    table.innerHTML = "";
-
-    data.slice(0, 500).forEach(item => {
-
-        const row = document.createElement("tr");
-
-        const dateCell = document.createElement("td");
-        dateCell.textContent = item.date;
-
-        const priceCell = document.createElement("td");
-        priceCell.textContent = item.price;
-
-        row.appendChild(dateCell);
-        row.appendChild(priceCell);
-
-        table.appendChild(row);
-    });
-}
-
-function drawChart(data) {
-
-    const canvas = document.getElementById("priceChart");
-    const ctx = canvas.getContext("2d");
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    const values = data.slice(0, 100).map(x => x.price);
-
-    const min = Math.min(...values);
-    const max = Math.max(...values);
-
-    const padding = 40;
-    const width = canvas.width - padding * 2;
-    const height = canvas.height - padding * 2;
-
-    ctx.strokeStyle = "#0078d4";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-
-    values.forEach((value, index) => {
-
-        const x = padding +
-            index * width / Math.max(1, values.length - 1);
-
-        const y = padding + height -
-            ((value - min) / (max - min || 1)) * height;
-
-        if (index === 0) {
-            ctx.moveTo(x, y);
-        } else {
-            ctx.lineTo(x, y);
-        }
-    });
-
-    ctx.stroke();
-}
-
-</script>
-
-</body>
-</html>
+        setText
