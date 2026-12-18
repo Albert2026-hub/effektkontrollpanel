@@ -306,4 +306,110 @@ function loadTariffs() {
     const file = document.getElementById("fileInput").files[0];
 
     if (!file) {
-        setText
+                setText("status", "Välj först en JSON-fil.");
+        return;
+    }
+
+    const reader = new FileReader();
+
+    reader.onload = function(event) {
+        try {
+            const json = JSON.parse(event.target.result);
+
+            if (!Array.isArray(json.tariffs)) {
+                throw new Error("JSON-filen saknar tariffs.");
+            }
+
+            const tariff = json.tariffs.find(t =>
+                typeof t.name === "string" &&
+                t.name.toLowerCase().includes("normaltariff") &&
+                t.name.includes("63A")
+            );
+
+            if (!tariff) {
+                throw new Error("Normaltariff över 63 A hittades inte.");
+            }
+
+            const powerComponent = (tariff.components || [])
+                .find(c => c.name === "Effektpris");
+
+            if (!powerComponent) {
+                throw new Error("Effektpris saknas.");
+            }
+
+            const peak = (powerComponent.components || [])
+                .find(c => c.type === "peak");
+
+            if (!peak || !peak.price) {
+                throw new Error("Prisuppgifter saknas.");
+            }
+
+            const exVat = Number(peak.price.priceExVat);
+            const incVat = Number(peak.price.priceIncVat);
+
+            if (!Number.isFinite(exVat) ||
+                !Number.isFinite(incVat)) {
+                throw new Error("Ogiltiga prisvärden.");
+            }
+
+            activePrice = { exVat, incVat };
+
+            setText("priceExVat", money.format(exVat) + " kr/kW");
+            setText("priceIncVat", money.format(incVat) + " kr/kW");
+            setText("tariffName", tariff.name);
+            setText("company", tariff.companyName || "–");
+            setText("product", tariff.product || "–");
+            setText(
+                "validFrom",
+                tariff.validPeriod?.fromIncluding || "–"
+            );
+            setText(
+                "calculation",
+                powerComponent.description || "Se tariffvillkor."
+            );
+            setText(
+                "pricePeriod",
+                peak.peakIdentificationSettings
+                    ?.peakDuration || "Ej angiven"
+            );
+
+            setText("status", "Tariffen har lästs in.");
+            calculateCost();
+
+        } catch (error) {
+            activePrice = null;
+            setText("status", "Fel vid import: " + error.message);
+        }
+    };
+
+    reader.readAsText(file);
+}
+
+function calculateCost() {
+    if (!activePrice) {
+        setText("status", "Importera tariffen först.");
+        return;
+    }
+
+    const input = document.getElementById("power").value;
+    const power = Number(input);
+
+    if (input.trim() === "" ||
+        !Number.isFinite(power) || power < 0) {
+        setText("status", "Ange en giltig effekt i kW.");
+        return;
+    }
+
+    setText(
+        "costExVat",
+        money.format(power * activePrice.exVat) + " kr"
+    );
+
+    setText(
+        "costIncVat",
+        money.format(power * activePrice.incVat) + " kr"
+    );
+}
+</script>
+</body>
+</html>
