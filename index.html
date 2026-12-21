@@ -38,7 +38,7 @@ main {
     box-shadow: 0 2px 8px #00000012;
 }
 
-h2 { margin-top: 0; }
+h2, h3 { color: #123c5a; }
 
 .status {
     background: #fff3cd;
@@ -63,7 +63,7 @@ h2 { margin-top: 0; }
 .metric strong {
     display: block;
     margin-top: 10px;
-    font-size: 25px;
+    font-size: 24px;
 }
 
 button {
@@ -87,7 +87,7 @@ table {
 
 th, td {
     text-align: left;
-    padding: 11px;
+    padding: 10px;
     border-bottom: 1px solid #ddd;
 }
 
@@ -99,6 +99,24 @@ th { background: #e8f1f8; }
 
 .tableWrap { overflow-x: auto; }
 
+.day {
+    border: 1px solid #dbe5ee;
+    border-radius: 10px;
+    margin-top: 18px;
+    overflow: hidden;
+}
+
+.dayHeader {
+    background: #e8f1f8;
+    padding: 15px;
+    font-weight: bold;
+}
+
+.dayStats {
+    padding: 12px 15px;
+    background: #f8fafc;
+}
+
 canvas {
     width: 100%;
     max-width: 100%;
@@ -107,6 +125,11 @@ canvas {
 .note {
     color: #526779;
     line-height: 1.5;
+}
+
+@media(max-width:600px) {
+    .card { padding: 15px; }
+    th, td { padding: 7px; }
 }
 </style>
 </head>
@@ -122,11 +145,11 @@ canvas {
 <main>
 
 <div class="status" id="status">
-    Försöker hämta aktuella effektpriser...
+    Hämtar tillgängliga effektpriser...
 </div>
 
 <section class="card">
-  <h2>Uppdatera priser</h2>
+    <h2>Uppdatera priser</h2>
 
     <button id="refreshBtn" type="button">
         Hämta senaste priser
@@ -134,7 +157,7 @@ canvas {
 
     <p>
         Om automatisk hämtning inte fungerar
-        kan du välja en JSON-fil.
+        kan du importera en JSON-fil.
     </p>
 
     <input type="file" id="fileInput"
@@ -145,12 +168,12 @@ canvas {
     </button>
 
     <p class="note" id="updated">
-        Ingen prisdata inläst.
+        Väntar på prisdata.
     </p>
 </section>
 
 <section class="card">
-    <h2>Prisöversikt</h2>
+    <h2>Översikt över kommande priser</h2>
 
     <div class="grid">
         <div class="metric">
@@ -159,65 +182,60 @@ canvas {
         </div>
 
         <div class="metric">
-            Lägsta effektpris
+            Antal dagar med priser
+            <strong id="days">–</strong>
+        </div>
+
+        <div class="metric">
+            Lägsta pris
             <strong id="minPrice">–</strong>
         </div>
 
         <div class="metric">
-            Högsta effektpris
+            Högsta pris
             <strong id="maxPrice">–</strong>
         </div>
 
         <div class="metric">
-            Senaste publicering
-            <strong id="published">–</strong>
+            Priser till och med
+            <strong id="lastDate">–</strong>
         </div>
     </div>
 </section>
 
 <section class="card">
     <h2>Prisutveckling</h2>
+
     <p class="note">
-        Diagrammet visar tillgängliga framtida timpriser.
+        Diagrammet visar alla tillgängliga
+        framtida timpriser exklusive moms.
     </p>
-    <canvas id="chart" width="1000" height="320"></canvas>
+
+    <canvas id="chart"
+            width="1100"
+            height="350"></canvas>
 </section>
 
 <section class="card">
-    <h2>Kommande effektpriser</h2>
+    <h2>Kommande dagar och timpriser</h2>
 
-    <p>
+    <p class="note">
         Grönt = lägre pris,
         gult = mellanpris,
         rött = högre pris.
+        Färgerna jämför priser inom den
+        tillgängliga perioden.
     </p>
 
-    <div class="tableWrap">
-        <table>
-            <thead>
-                <tr>
-                    <th>Datum</th>
-                    <th>Tid</th>
-                    <th>Exkl. moms (kr/kW)</th>
-                    <th>Inkl. moms (kr/kW)</th>
-                </tr>
-            </thead>
-
-            <tbody id="priceTable">
-                <tr>
-                    <td colspan="4">
-                        Väntar på prisuppgifter.
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+    <div id="dayContainer">
+        Väntar på prisuppgifter.
     </div>
 </section>
 
 <p class="note">
     Källa: Göteborg Energi Nät AB.
-    Priserna avser elnätets timbaserade effektavgift,
-    inte elhandelns spotpris.
+    Priserna avser elnätets timbaserade
+    effektavgift, inte spotpriset för el.
 </p>
 
 </main>
@@ -228,29 +246,38 @@ const API =
 
 const $ = id => document.getElementById(id);
 
-const formatPrice = value =>
-    new Intl.NumberFormat("sv-SE", {
-        maximumFractionDigits: 6
-    }).format(value);
+const numberFormat = new Intl.NumberFormat("sv-SE", {
+    maximumFractionDigits: 6
+});
 
-const formatDate = value =>
-    new Intl.DateTimeFormat("sv-SE", {
-        timeZone: "Europe/Stockholm",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit"
-    }).format(new Date(value));
+const dateFormat = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Stockholm",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+});
 
-const formatTime = value =>
-    new Intl.DateTimeFormat("sv-SE", {
-        timeZone: "Europe/Stockholm",
-        hour: "2-digit",
-        minute: "2-digit",
-        hourCycle: "h23"
-    }).format(new Date(value));
+const timeFormat = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Stockholm",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+});
 
-function setStatus(message) {
-    $("status").textContent = message;
+function setStatus(text) {
+    $("status").textContent = text;
+}
+
+function formatPrice(value) {
+    return numberFormat.format(value);
+}
+
+function formatDate(value) {
+    return dateFormat.format(new Date(value));
+}
+
+function formatTime(value) {
+    return timeFormat.format(new Date(value));
 }
 
 function parsePrices(json) {
@@ -260,9 +287,16 @@ function parsePrices(json) {
         );
     }
 
+    const now = Date.now();
+
     return json.actual
         .filter(item =>
             item.start &&
+            item.end &&
+            item.priceExVat !== null &&
+            item.priceExVat !== undefined &&
+            item.priceIncVat !== null &&
+            item.priceIncVat !== undefined &&
             Number.isFinite(Number(item.priceExVat)) &&
             Number.isFinite(Number(item.priceIncVat))
         )
@@ -274,8 +308,7 @@ function parsePrices(json) {
             incVat: Number(item.priceIncVat)
         }))
         .filter(item =>
-            new Date(item.start).getTime() >=
-            Date.now() - 3600000
+            new Date(item.end).getTime() > now
         )
         .sort((a, b) =>
             new Date(a.start) - new Date(b.start)
@@ -287,7 +320,7 @@ function renderPrices(json) {
 
     if (prices.length === 0) {
         setStatus(
-            "Inga framtida timpriser finns i datan."
+            "Inga kommande priser finns publicerade."
         );
         return;
     }
@@ -296,67 +329,133 @@ function renderPrices(json) {
     const min = Math.min(...values);
     const max = Math.max(...values);
 
+    const groups = {};
+
+    prices.forEach(item => {
+        const day = formatDate(item.start);
+
+        if (!groups[day]) {
+            groups[day] = [];
+        }
+
+        groups[day].push(item);
+    });
+
     $("count").textContent = prices.length;
+    $("days").textContent = Object.keys(groups).length;
+
     $("minPrice").textContent =
         formatPrice(min) + " kr/kW";
 
     $("maxPrice").textContent =
         formatPrice(max) + " kr/kW";
 
-    const latest = prices
-        .map(p => p.created)
-        .filter(Boolean)
-        .sort()
-        .pop();
-
-    $("published").textContent =
-        latest ? formatDate(latest) : "Ej angivet";
+    $("lastDate").textContent =
+        formatDate(prices[prices.length - 1].end);
 
     $("updated").textContent =
-        "Prisuppgifter inlästa: " +
+        "Senast hämtat: " +
         new Date().toLocaleString("sv-SE");
 
-    renderTable(prices, min, max);
+    renderDays(groups, min, max);
     drawChart(prices);
 
     setStatus(
         "Klart! Visar " + prices.length +
-        " tillgängliga framtida timpriser."
+        " tillgängliga kommande timpriser " +
+        "för " + Object.keys(groups).length + " dagar."
     );
 }
 
-function renderTable(prices, min, max) {
-    const tbody = $("priceTable");
-    tbody.replaceChildren();
+function renderDays(groups, min, max) {
+    const container = $("dayContainer");
+    container.replaceChildren();
 
-    const range = max - min;
+    Object.keys(groups).forEach(day => {
+        const items = groups[day];
 
-    prices.forEach(item => {
-        const row = document.createElement("tr");
+        const values = items.map(x => x.exVat);
 
-        const level = range === 0
-            ? 0
-            : (item.exVat - min) / range;
+        const dayMin = Math.min(...values);
+        const dayMax = Math.max(...values);
 
-        row.className =
-            level < 0.33 ? "low" :
-            level < 0.66 ? "medium" : "high";
+        const average = values.reduce(
+            (sum, value) => sum + value, 0
+        ) / values.length;
 
-        const cells = [
-            formatDate(item.start),
-            formatTime(item.start) + "–" +
-                formatTime(item.end),
-            formatPrice(item.exVat),
-            formatPrice(item.incVat)
-        ];
+        const section = document.createElement("div");
+        section.className = "day";
 
-        cells.forEach(value => {
-            const td = document.createElement("td");
-            td.textContent = value;
-            row.appendChild(td);
+        const heading = document.createElement("div");
+        heading.className = "dayHeader";
+        heading.textContent =
+            day + " | " + items.length + " timmar";
+
+        section.appendChild(heading);
+
+        const stats = document.createElement("div");
+        stats.className = "dayStats";
+
+        stats.textContent =
+            "Lägsta: " + formatPrice(dayMin) +
+            " | Högsta: " + formatPrice(dayMax) +
+            " | Medel: " + formatPrice(average) +
+            " kr/kW";
+
+        section.appendChild(stats);
+
+        const wrap = document.createElement("div");
+        wrap.className = "tableWrap";
+
+        const table = document.createElement("table");
+
+        const thead = document.createElement("thead");
+        const headRow = document.createElement("tr");
+
+        [
+            "Tid",
+            "Exkl. moms (kr/kW)",
+            "Inkl. moms (kr/kW)"
+        ].forEach(text => {
+            const th = document.createElement("th");
+            th.textContent = text;
+            headRow.appendChild(th);
         });
 
-        tbody.appendChild(row);
+        thead.appendChild(headRow);
+        table.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+
+        items.forEach(item => {
+            const row = document.createElement("tr");
+
+            const level = max === min
+                ? 0
+                : (item.exVat - min) / (max - min);
+
+            row.className =
+                level < 0.33 ? "low" :
+                level < 0.66 ? "medium" : "high";
+
+            [
+                formatTime(item.start) +
+                "–" + formatTime(item.end),
+                formatPrice(item.exVat),
+                formatPrice(item.incVat)
+            ].forEach(value => {
+                const td = document.createElement("td");
+                td.textContent = value;
+                row.appendChild(td);
+            });
+
+            tbody.appendChild(row);
+        });
+
+        table.appendChild(tbody);
+        wrap.appendChild(table);
+        section.appendChild(wrap);
+        container.appendChild(section);
     });
 }
 
@@ -370,8 +469,8 @@ function drawChart(prices) {
     const min = Math.min(...values);
     const max = Math.max(...values);
 
-    const left = 65;
-    const right = 20;
+    const left = 70;
+    const right = 25;
     const top = 25;
     const bottom = 45;
 
@@ -401,14 +500,16 @@ function drawChart(prices) {
     ctx.lineWidth = 3;
     ctx.beginPath();
 
-    values.forEach((value, i) => {
+    values.forEach((value, index) => {
         const x = left +
-            i * width / Math.max(1, values.length - 1);
+            index * width /
+            Math.max(1, values.length - 1);
 
         const y = top + height -
-            ((value - min) / (max - min || 1)) * height;
+            ((value - min) / (max - min || 1)) *
+            height;
 
-        if (i === 0) {
+        if (index === 0) {
             ctx.moveTo(x, y);
         } else {
             ctx.lineTo(x, y);
@@ -428,7 +529,7 @@ function drawChart(prices) {
 
     ctx.fillText(
         formatDate(prices[prices.length - 1].start),
-        canvas.width - 120,
+        canvas.width - 140,
         canvas.height - 12
     );
 }
@@ -495,4 +596,4 @@ fetchPrices();
 </script>
 
 </body>
-</html> 
+</html>
