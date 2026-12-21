@@ -625,6 +625,7 @@ $("refreshBtn").addEventListener("click", fetchPrices);
 $("importBtn").addEventListener("click", importFile);
 
 fetchPrices();
+    setInterval(fetchPrices, 60 * 60 * 1000);
 </script>
 
 </body>
