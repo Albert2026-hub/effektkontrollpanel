@@ -243,15 +243,37 @@ canvas {
 <script>
 function getApiUrl() {
     const now = new Date();
-    const end = new Date(now);
 
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+
+    const end = new Date(start);
     end.setDate(end.getDate() + 7);
+
+    function formatLocal(date) {
+        const pad = n => String(n).padStart(2, "0");
+
+        const year = date.getFullYear();
+        const month = pad(date.getMonth() + 1);
+        const day = pad(date.getDate());
+        const hour = pad(date.getHours());
+        const minute = pad(date.getMinutes());
+        const second = pad(date.getSeconds());
+
+        const offset = -date.getTimezoneOffset();
+        const sign = offset >= 0 ? "+" : "-";
+        const offsetHours = pad(Math.floor(Math.abs(offset) / 60));
+        const offsetMinutes = pad(Math.abs(offset) % 60);
+
+        return `${year}-${month}-${day}T${hour}:${minute}:${second}${sign}${offsetHours}:${offsetMinutes}`;
+    }
 
     return "https://api.goteborgenergi.cloud/gridtariff/v0/prices" +
         "?product=GN100KWV" +
-        "&fromIncluding=" + encodeURIComponent(now.toISOString()) +
-        "&toExcluding=" + encodeURIComponent(end.toISOString());
+        "&fromIncluding=" + encodeURIComponent(formatLocal(start)) +
+        "&toExcluding=" + encodeURIComponent(formatLocal(end));
 }
+
     
 
 const $ = id => document.getElementById(id);
