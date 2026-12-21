@@ -18,59 +18,27 @@ body {
 header {
     background: #123c5a;
     color: white;
-    padding: 30px 20px;
+    padding: 28px 16px;
     text-align: center;
 }
 
 header h1 { margin: 0 0 10px; }
 
 main {
-    max-width: 1100px;
+    max-width: 1150px;
     margin: 25px auto;
-    padding: 0 18px;
+    padding: 0 16px;
 }
 
 .card {
     background: white;
-    padding: 25px;
+    padding: 24px;
     margin-bottom: 20px;
     border-radius: 12px;
     box-shadow: 0 2px 8px #00000012;
 }
 
-h2 { color: #123c5a; margin-top: 0; }
-
-.grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 15px;
-}
-
-.metric {
-    background: #e8f1f8;
-    border-radius: 10px;
-    padding: 20px;
-}
-
-.metric strong {
-    display: block;
-    font-size: 26px;
-    margin-top: 12px;
-}
-
-button {
-    background: #0078d4;
-    color: white;
-    border: none;
-    padding: 12px 18px;
-    border-radius: 6px;
-    cursor: pointer;
-}
-
-button:hover { background: #005a9e; }
-
-input { max-width: 100%; padding: 8px; }
-input[type="number"] { width: 160px; }
+h2 { margin-top: 0; }
 
 .status {
     background: #fff3cd;
@@ -79,10 +47,38 @@ input[type="number"] { width: 160px; }
     margin-bottom: 20px;
 }
 
-.note {
-    color: #526779;
-    line-height: 1.6;
+.grid {
+    display: grid;
+    grid-template-columns:
+        repeat(auto-fit, minmax(190px, 1fr));
+    gap: 15px;
 }
+
+.metric {
+    background: #e8f1f8;
+    padding: 18px;
+    border-radius: 10px;
+}
+
+.metric strong {
+    display: block;
+    margin-top: 10px;
+    font-size: 25px;
+}
+
+button {
+    background: #0078d4;
+    color: white;
+    border: none;
+    padding: 11px 16px;
+    border-radius: 7px;
+    cursor: pointer;
+    margin: 5px;
+}
+
+button:hover { background: #005a9e; }
+
+input { max-width: 100%; }
 
 table {
     width: 100%;
@@ -91,14 +87,26 @@ table {
 
 th, td {
     text-align: left;
-    padding: 12px;
+    padding: 11px;
     border-bottom: 1px solid #ddd;
 }
 
 th { background: #e8f1f8; }
 
-@media (max-width: 600px) {
-    .card { padding: 16px; }
+.low { background: #dcfce7; }
+.medium { background: #fef3c7; }
+.high { background: #fee2e2; }
+
+.tableWrap { overflow-x: auto; }
+
+canvas {
+    width: 100%;
+    max-width: 100%;
+}
+
+.note {
+    color: #526779;
+    line-height: 1.5;
 }
 </style>
 </head>
@@ -107,222 +115,384 @@ th { background: #e8f1f8; }
 
 <header>
     <h1>Effektkontrollpanel</h1>
-    <p>Göteborg Energi | Normaltariff över 63 A</p>
+    <p>Göteborg Energi | Kommande timbaserade effektpriser</p>
+    <p>Verksamhet över 63 A | 100 kW</p>
 </header>
 
 <main>
 
 <div class="status" id="status">
-    Väntar på tariffuppgifter från JSON-fil.
+    Försöker hämta aktuella effektpriser...
 </div>
 
 <section class="card">
-    <h2>Importera Göteborg Energis tariffer</h2>
-    <p>Välj JSON-filen med Göteborg Energis elnätstariffer.</p>
+  <h2>Uppdatera priser</h2>
 
-    <input type="file" id="fileInput" accept=".json,application/json">
-
-    <button type="button" onclick="loadTariffs()">
-        Läs in tariff
+    <button id="refreshBtn" type="button">
+        Hämta senaste priser
     </button>
+
+    <p>
+        Om automatisk hämtning inte fungerar
+        kan du välja en JSON-fil.
+    </p>
+
+    <input type="file" id="fileInput"
+           accept=".json,application/json">
+
+    <button id="importBtn" type="button">
+        Läs in JSON
+    </button>
+
+    <p class="note" id="updated">
+        Ingen prisdata inläst.
+    </p>
 </section>
 
 <section class="card">
-    <h2>Normaltariff över 63 A</h2>
+    <h2>Prisöversikt</h2>
 
     <div class="grid">
         <div class="metric">
-            Effektpris exkl. moms
-            <strong id="priceExVat">–</strong>
+            Antal framtida timmar
+            <strong id="count">–</strong>
         </div>
 
         <div class="metric">
-            Effektpris inkl. moms
-            <strong id="priceIncVat">–</strong>
+            Lägsta effektpris
+            <strong id="minPrice">–</strong>
         </div>
 
         <div class="metric">
-            Giltig från
-            <strong id="validFrom">–</strong>
+            Högsta effektpris
+            <strong id="maxPrice">–</strong>
+        </div>
+
+        <div class="metric">
+            Senaste publicering
+            <strong id="published">–</strong>
         </div>
     </div>
 </section>
 
 <section class="card">
-    <h2>Tariffinformation</h2>
-
-    <table>
-        <tbody>
-            <tr><th>Tariff</th><td id="tariffName">–</td></tr>
-            <tr><th>Nätbolag</th><td id="company">–</td></tr>
-            <tr><th>Produkt</th><td id="product">–</td></tr>
-            <tr><th>Beräkningsgrund</th><td id="calculation">–</td></tr>
-            <tr><th>Prisperiod</th><td id="pricePeriod">–</td></tr>
-        </tbody>
-    </table>
-</section>
-
-<section class="card">
-    <h2>Räkneexempel för effektkostnad</h2>
-
-    <p>Ange en effekt i kW.</p>
-
-    <label for="power">Effekt (kW):</label>
-    <input type="number" id="power" value="100" min="0" step="1">
-
-    <button type="button" onclick="calculateCost()">
-        Beräkna
-    </button>
-
-    <div class="grid" style="margin-top:20px">
-        <div class="metric">
-            Beräknat belopp exkl. moms
-            <strong id="costExVat">–</strong>
-        </div>
-
-        <div class="metric">
-            Beräknat belopp inkl. moms
-            <strong id="costIncVat">–</strong>
-        </div>
-    </div>
-
+    <h2>Prisutveckling</h2>
     <p class="note">
-        Detta är ett förenklat räkneexempel.
-        Den verkliga effektavgiften beror på
-        tariffens regler för effekttoppar och
-        beräkningsperioder.
+        Diagrammet visar tillgängliga framtida timpriser.
     </p>
+    <canvas id="chart" width="1000" height="320"></canvas>
 </section>
+
+<section class="card">
+    <h2>Kommande effektpriser</h2>
+
+    <p>
+        Grönt = lägre pris,
+        gult = mellanpris,
+        rött = högre pris.
+    </p>
+
+    <div class="tableWrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Datum</th>
+                    <th>Tid</th>
+                    <th>Exkl. moms (kr/kW)</th>
+                    <th>Inkl. moms (kr/kW)</th>
+                </tr>
+            </thead>
+
+            <tbody id="priceTable">
+                <tr>
+                    <td colspan="4">
+                        Väntar på prisuppgifter.
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<p class="note">
+    Källa: Göteborg Energi Nät AB.
+    Priserna avser elnätets timbaserade effektavgift,
+    inte elhandelns spotpris.
+</p>
 
 </main>
 
 <script>
-let activePrice = null;
+const API =
+"https://api.goteborgenergi.cloud/gridtariff/v0/prices?product=GN100KWV";
 
-const money = new Intl.NumberFormat("sv-SE", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 4
-});
+const $ = id => document.getElementById(id);
 
-function setText(id, value) {
-    document.getElementById(id).textContent = value;
+const formatPrice = value =>
+    new Intl.NumberFormat("sv-SE", {
+        maximumFractionDigits: 6
+    }).format(value);
+
+const formatDate = value =>
+    new Intl.DateTimeFormat("sv-SE", {
+        timeZone: "Europe/Stockholm",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+    }).format(new Date(value));
+
+const formatTime = value =>
+    new Intl.DateTimeFormat("sv-SE", {
+        timeZone: "Europe/Stockholm",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23"
+    }).format(new Date(value));
+
+function setStatus(message) {
+    $("status").textContent = message;
 }
 
-function loadTariffs() {
-    const file = document.getElementById("fileInput").files[0];
+function parsePrices(json) {
+    if (!json || !Array.isArray(json.actual)) {
+        throw new Error(
+            "JSON-filen saknar listan actual."
+        );
+    }
+
+    return json.actual
+        .filter(item =>
+            item.start &&
+            Number.isFinite(Number(item.priceExVat)) &&
+            Number.isFinite(Number(item.priceIncVat))
+        )
+        .map(item => ({
+            start: item.start,
+            end: item.end,
+            created: item.created,
+            exVat: Number(item.priceExVat),
+            incVat: Number(item.priceIncVat)
+        }))
+        .filter(item =>
+            new Date(item.start).getTime() >=
+            Date.now() - 3600000
+        )
+        .sort((a, b) =>
+            new Date(a.start) - new Date(b.start)
+        );
+}
+
+function renderPrices(json) {
+    const prices = parsePrices(json);
+
+    if (prices.length === 0) {
+        setStatus(
+            "Inga framtida timpriser finns i datan."
+        );
+        return;
+    }
+
+    const values = prices.map(p => p.exVat);
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+
+    $("count").textContent = prices.length;
+    $("minPrice").textContent =
+        formatPrice(min) + " kr/kW";
+
+    $("maxPrice").textContent =
+        formatPrice(max) + " kr/kW";
+
+    const latest = prices
+        .map(p => p.created)
+        .filter(Boolean)
+        .sort()
+        .pop();
+
+    $("published").textContent =
+        latest ? formatDate(latest) : "Ej angivet";
+
+    $("updated").textContent =
+        "Prisuppgifter inlästa: " +
+        new Date().toLocaleString("sv-SE");
+
+    renderTable(prices, min, max);
+    drawChart(prices);
+
+    setStatus(
+        "Klart! Visar " + prices.length +
+        " tillgängliga framtida timpriser."
+    );
+}
+
+function renderTable(prices, min, max) {
+    const tbody = $("priceTable");
+    tbody.replaceChildren();
+
+    const range = max - min;
+
+    prices.forEach(item => {
+        const row = document.createElement("tr");
+
+        const level = range === 0
+            ? 0
+            : (item.exVat - min) / range;
+
+        row.className =
+            level < 0.33 ? "low" :
+            level < 0.66 ? "medium" : "high";
+
+        const cells = [
+            formatDate(item.start),
+            formatTime(item.start) + "–" +
+                formatTime(item.end),
+            formatPrice(item.exVat),
+            formatPrice(item.incVat)
+        ];
+
+        cells.forEach(value => {
+            const td = document.createElement("td");
+            td.textContent = value;
+            row.appendChild(td);
+        });
+
+        tbody.appendChild(row);
+    });
+}
+
+function drawChart(prices) {
+    const canvas = $("chart");
+    const ctx = canvas.getContext("2d");
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const values = prices.map(p => p.exVat);
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+
+    const left = 65;
+    const right = 20;
+    const top = 25;
+    const bottom = 45;
+
+    const width = canvas.width - left - right;
+    const height = canvas.height - top - bottom;
+
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 1;
+
+    for (let i = 0; i <= 4; i++) {
+        const y = top + i * height / 4;
+
+        ctx.beginPath();
+        ctx.moveTo(left, y);
+        ctx.lineTo(left + width, y);
+        ctx.stroke();
+
+        const value = max -
+            i * (max - min) / 4;
+
+        ctx.fillStyle = "#526779";
+        ctx.font = "13px Arial";
+        ctx.fillText(formatPrice(value), 5, y + 4);
+    }
+
+    ctx.strokeStyle = "#0078d4";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+
+    values.forEach((value, i) => {
+        const x = left +
+            i * width / Math.max(1, values.length - 1);
+
+        const y = top + height -
+            ((value - min) / (max - min || 1)) * height;
+
+        if (i === 0) {
+            ctx.moveTo(x, y);
+        } else {
+            ctx.lineTo(x, y);
+        }
+    });
+
+    ctx.stroke();
+
+    ctx.fillStyle = "#526779";
+    ctx.font = "13px Arial";
+
+    ctx.fillText(
+        formatDate(prices[0].start),
+        left,
+        canvas.height - 12
+    );
+
+    ctx.fillText(
+        formatDate(prices[prices.length - 1].start),
+        canvas.width - 120,
+        canvas.height - 12
+    );
+}
+
+async function fetchPrices() {
+    setStatus("Hämtar priser från Göteborg Energi...");
+
+    try {
+        const response = await fetch(API, {
+            cache: "no-store"
+        });
+
+        if (!response.ok) {
+            throw new Error(
+                "API svarade med " + response.status
+            );
+        }
+
+        const json = await response.json();
+        renderPrices(json);
+
+    } catch (error) {
+        setStatus(
+            "Automatisk hämtning misslyckades. " +
+            "Prova att importera JSON-filen. " +
+            "Orsak: " + error.message
+        );
+    }
+}
+
+function importFile() {
+    const file = $("fileInput").files[0];
 
     if (!file) {
-        setText("status", "Välj först en JSON-fil.");
+        setStatus("Välj först en JSON-fil.");
         return;
     }
 
     const reader = new FileReader();
 
-    reader.onload = function(event) {
+    reader.onload = event => {
         try {
             const json = JSON.parse(event.target.result);
-
-            if (!Array.isArray(json.tariffs)) {
-                throw new Error("JSON-filen saknar listan tariffs.");
-            }
-
-            const tariff = json.tariffs.find(t =>
-                typeof t.name === "string" &&
-                t.name.toLowerCase().includes("normaltariff") &&
-                t.name.includes("63A")
+            renderPrices(json);
+        } catch (error) {
+            setStatus(
+                "Kunde inte läsa filen: " +
+                error.message
             );
-
-            if (!tariff) {
-                throw new Error("Normaltariff över 63 A hittades inte.");
-            }
-
-  
-const powerComponent = tariff.powerPrice;
-
-if (!powerComponent) {
-    throw new Error("powerPrice saknas i tariffen.");
-}
-
-const peak = (powerComponent.components || [])
-    .find(c => c.type === "peak");
-
-if (!peak || !peak.price) {
-    throw new Error("Effektprisets peak-komponent saknas.");
-}
-
-const exVat = Number(peak.price.priceExVat);
-const incVat = Number(peak.price.priceIncVat);
-
-if (!Number.isFinite(exVat) ||
-    !Number.isFinite(incVat)) {
-    throw new Error("Ogiltiga effektprisvärden.");
-}
-
-activePrice = { exVat, incVat };
-
-setText("priceExVat", money.format(exVat) + " kr/kW");
-setText("priceIncVat", money.format(incVat) + " kr/kW");
-
-setText("tariffName", tariff.name);
-setText("company", tariff.companyName || "–");
-setText("product", tariff.product || "–");
-
-setText(
-    "validFrom",
-    tariff.validPeriod?.fromIncluding || "–"
-);
-
-setText(
-    "calculation",
-    powerComponent.description || "Se tariffvillkor."
-);
-
-setText(
-    "pricePeriod",
-    peak.peakIdentificationSettings?.peakDuration ||
-    "Ej angiven"
-);
-
-setText("status", "Tariffen har lästs in.");
-calculateCost();        } catch (error) {
-            activePrice = null;
-            setText("status", "Fel vid import: " + error.message);
         }
     };
 
-    reader.onerror = function() {
-        setText("status", "Kunde inte läsa JSON-filen.");
+    reader.onerror = () => {
+        setStatus("Filen kunde inte läsas.");
     };
 
     reader.readAsText(file);
 }
 
-function calculateCost() {
+$("refreshBtn").addEventListener("click", fetchPrices);
+$("importBtn").addEventListener("click", importFile);
 
-    if (!activePrice) {
-        setText("status", "Importera tariffen först.");
-        return;
-    }
-
-    const input = document.getElementById("power").value;
-    const power = Number(input);
-
-    if (input.trim() === "" ||
-        !Number.isFinite(power) || power < 0) {
-        setText("status", "Ange en giltig effekt i kW.");
-        return;
-    }
-
-    setText(
-        "costExVat",
-        money.format(power * activePrice.exVat) + " kr"
-    );
-
-    setText(
-        "costIncVat",
-        money.format(power * activePrice.incVat) + " kr"
-    );
-}
+fetchPrices();
 </script>
+
 </body>
-</html>
+</html> 
