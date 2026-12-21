@@ -241,8 +241,18 @@ canvas {
 </main>
 
 <script>
-const API =
-"https://api.goteborgenergi.cloud/gridtariff/v0/prices?product=GN100KWV";
+function getApiUrl() {
+    const now = new Date();
+    const end = new Date(now);
+
+    end.setDate(end.getDate() + 7);
+
+    return "https://api.goteborgenergi.cloud/gridtariff/v0/prices" +
+        "?product=GN100KWV" +
+        "&fromIncluding=" + encodeURIComponent(now.toISOString()) +
+        "&toExcluding=" + encodeURIComponent(end.toISOString());
+}
+    
 
 const $ = id => document.getElementById(id);
 
@@ -538,7 +548,7 @@ async function fetchPrices() {
     setStatus("Hämtar priser från Göteborg Energi...");
 
     try {
-        const response = await fetch(API, {
+        const response = await fetch(getApiUrl(), {
             cache: "no-store"
         });
 
